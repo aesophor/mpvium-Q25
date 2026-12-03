@@ -9,13 +9,19 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -85,7 +91,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -389,232 +397,261 @@ data class MovieDetailScreen(
           }
         }
 
-        LazyColumn(
-          modifier = Modifier
-            .fillMaxSize()
-            .padding(bottom = 24.dp),
-        ) {
-          if (showDetailPoster) {
-            // Backdrop Header
-            item {
-              val configuration = LocalConfiguration.current
-              val isTv = app.aryan447.mpvium.ui.utils.LocalIsTv.current
-              val isTablet = configuration.smallestScreenWidthDp >= 600
-              val isLandscape = configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
-              val headerHeight = when {
-                isTv -> 250.dp
-                isTablet && isLandscape -> 240.dp
-                isTablet -> 280.dp
-                else -> 320.dp
-              }
+        BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+          val density = LocalDensity.current
+          val viewportHeight = maxHeight
+          // Space taken by the pinned Play button: 24dp fade + 52dp button + 16dp margin.
+          val playBarHeight = 92.dp + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+          // Height of the info section below the backdrop, measured once so the
+          // backdrop can fill the space left above the Play button.
+          var infoHeight by remember { mutableStateOf(0.dp) }
+          LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            // Leave room for the Play button pinned to the bottom edge.
+            contentPadding = PaddingValues(bottom = playBarHeight),
+          ) {
+            if (showDetailPoster) {
+              // Backdrop Header
+              item {
+                val configuration = LocalConfiguration.current
+                val isTv = app.aryan447.mpvium.ui.utils.LocalIsTv.current
+                val isTablet = configuration.smallestScreenWidthDp >= 600
+                val isLandscape = configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+                val headerHeight = when {
+                  isTv -> 250.dp
+                  isTablet && isLandscape -> 240.dp
+                  isTablet -> 280.dp
+                  // Phones: grow or shrink the backdrop so the info section ends
+                  // 24dp above the pinned Play button, within sensible bounds.
+                  infoHeight > 0.dp -> (viewportHeight - infoHeight - playBarHeight - 24.dp)
+                    .coerceIn(minOf(viewportHeight * 0.4f, 320.dp), 320.dp)
+                  else -> minOf(320.dp, viewportHeight * 0.6f)
+                }
 
-              Box(
-                modifier = Modifier
-                  .fillMaxWidth()
-                  .height(headerHeight),
-              ) {
-                StreamingImage(
-                  url = backdropUrl,
-                  fallbackVideo = currentMovie.video,
-                  isSeries = false,
-                  contentScale = ContentScale.Crop,
-                  maxDimensionPx = maxOf(context.resources.displayMetrics.widthPixels, context.resources.displayMetrics.heightPixels),
-                  modifier = Modifier.fillMaxSize(),
-                )
-
-                // Natural edge blend at the bottom edge only: top ~65-70% is 100% transparent so the poster stays vibrant
-                val isGlass = LocalGlass.current
                 Box(
                   modifier = Modifier
-                    .fillMaxSize()
-                    .background(
-                      if (isGlass) {
-                        Brush.verticalGradient(
-                          0.0f to Color.Transparent,
-                          0.70f to Color.Transparent,
-                          1.0f to MaterialTheme.colorScheme.background.copy(alpha = 0.40f),
-                        )
-                      } else {
-                        Brush.verticalGradient(
-                          0.0f to Color.Transparent,
-                          0.65f to Color.Transparent,
-                          0.88f to MaterialTheme.colorScheme.background.copy(alpha = 0.70f),
-                          1.0f to MaterialTheme.colorScheme.background,
-                        )
-                      }
-                    )
-                )
+                    .fillMaxWidth()
+                    .height(headerHeight),
+                ) {
+                  StreamingImage(
+                    url = backdropUrl,
+                    fallbackVideo = currentMovie.video,
+                    isSeries = false,
+                    contentScale = ContentScale.Crop,
+                    maxDimensionPx = maxOf(context.resources.displayMetrics.widthPixels, context.resources.displayMetrics.heightPixels),
+                    modifier = Modifier.fillMaxSize(),
+                  )
 
-                detailTopBar(Modifier.align(Alignment.TopCenter))
+                  // Natural edge blend at the bottom edge only: top ~65-70% is 100% transparent so the poster stays vibrant
+                  val isGlass = LocalGlass.current
+                  Box(
+                    modifier = Modifier
+                      .fillMaxSize()
+                      .background(
+                        if (isGlass) {
+                          Brush.verticalGradient(
+                            0.0f to Color.Transparent,
+                            0.70f to Color.Transparent,
+                            1.0f to MaterialTheme.colorScheme.background.copy(alpha = 0.40f),
+                          )
+                        } else {
+                          Brush.verticalGradient(
+                            0.0f to Color.Transparent,
+                            0.65f to Color.Transparent,
+                            0.88f to MaterialTheme.colorScheme.background.copy(alpha = 0.70f),
+                            1.0f to MaterialTheme.colorScheme.background,
+                          )
+                        }
+                      )
+                  )
+
+                  detailTopBar(Modifier.align(Alignment.TopCenter))
+                }
+              }
+            } else {
+              item {
+                detailTopBar(Modifier)
               }
             }
-          } else {
+
+            // Movie Information Section
             item {
-              detailTopBar(Modifier)
+              Column(
+                modifier = Modifier
+                  .fillMaxWidth()
+                  .onSizeChanged { size ->
+                    if (infoHeight == 0.dp) infoHeight = with(density) { size.height.toDp() }
+                  }
+                  .padding(horizontal = 20.dp, vertical = 8.dp),
+              ) {
+                if (!showDetailPoster) {
+                  // Title shown right below the back button instead of the poster
+                  Text(
+                    text = currentMovie.title,
+                    style = MaterialTheme.typography.headlineLarge.copy(
+                      fontWeight = FontWeight.Bold,
+                      letterSpacing = (-0.5).sp,
+                    ),
+                    color = MaterialTheme.colorScheme.onBackground,
+                    modifier = Modifier.padding(bottom = 12.dp),
+                  )
+                }
+
+                // Badges Row
+                Row(
+                  verticalAlignment = Alignment.CenterVertically,
+                  horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                  if (!currentMovie.year.isNullOrBlank()) {
+                    Surface(
+                      color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                      shape = RoundedCornerShape(8.dp),
+                    ) {
+                      Text(
+                        text = currentMovie.year,
+                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                        color = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                      )
+                    }
+                  }
+
+                  if (currentMovie.video.durationFormatted.isNotBlank() && currentMovie.video.durationFormatted != "0s") {
+                    Surface(
+                      color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                      shape = RoundedCornerShape(8.dp),
+                    ) {
+                      Text(
+                        text = currentMovie.video.durationFormatted,
+                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                        color = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                      )
+                    }
+                  }
+
+                  currentMovie.video.resolution.takeIf { it != "--" }?.let { resolution ->
+                    val displayRes = resolution.substringBefore("@")
+                    Surface(
+                      color = MaterialTheme.colorScheme.primaryContainer,
+                      shape = RoundedCornerShape(8.dp),
+                    ) {
+                      Text(
+                        text = displayRes,
+                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                      )
+                    }
+                  }
+                }
+
+                if (showDetailPoster) {
+                  // Title
+                  Text(
+                    text = currentMovie.title,
+                    style = MaterialTheme.typography.headlineLarge.copy(
+                      fontWeight = FontWeight.Bold,
+                      letterSpacing = (-0.5).sp,
+                    ),
+                    color = MaterialTheme.colorScheme.onBackground,
+                    modifier = Modifier.padding(top = 12.dp),
+                  )
+                }
+
+                // Genres Row
+                if (currentMovie.genres.isNotEmpty()) {
+                  LazyRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.padding(top = 8.dp),
+                  ) {
+                    items(currentMovie.genres) { genre ->
+                      SuggestionChip(
+                        onClick = {},
+                        label = {
+                          Text(
+                            text = genre,
+                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Medium),
+                          )
+                        },
+                        shape = RoundedCornerShape(8.dp),
+                        colors = SuggestionChipDefaults.suggestionChipColors(
+                          containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                          labelColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                        ),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)),
+                      )
+                    }
+                  }
+                }
+
+                // Synopsis / Overview with Expandable Text
+                currentMovie.overview?.takeIf { it.isNotBlank() }?.let { overview ->
+                  var isExpanded by remember { mutableStateOf(false) }
+                  Column(modifier = Modifier.padding(top = 10.dp)) {
+                    Text(
+                      text = overview,
+                      style = MaterialTheme.typography.bodyMedium.copy(lineHeight = 20.sp),
+                      color = MaterialTheme.colorScheme.onSurfaceVariant,
+                      maxLines = if (isExpanded) Int.MAX_VALUE else 3,
+                      overflow = TextOverflow.Ellipsis,
+                      modifier = Modifier.animateContentSize(),
+                    )
+                    if (overview.length > 140) {
+                      Text(
+                        text = if (isExpanded) "Show less" else "Read more",
+                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier
+                          .clickable { isExpanded = !isExpanded }
+                          .padding(top = 4.dp),
+                      )
+                    }
+                  }
+                }
+              }
             }
           }
 
-          // Movie Information Section
-          item {
-            Column(
+          // Play button pinned to the bottom so it is always visible, even
+          // on short or square screens.
+          Box(
+            modifier = Modifier
+              .align(Alignment.BottomCenter)
+              .fillMaxWidth()
+              .background(
+                Brush.verticalGradient(
+                  0.0f to Color.Transparent,
+                  0.35f to MaterialTheme.colorScheme.background,
+                ),
+              )
+              .navigationBarsPadding()
+              .padding(start = 20.dp, end = 20.dp, top = 24.dp, bottom = 16.dp),
+          ) {
+            Button(
+              onClick = { MediaUtils.playFile(currentMovie.video, context, "movie_detail_play") },
               modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 20.dp, vertical = 8.dp),
+                .height(52.dp)
+                .glassSheen(RoundedCornerShape(16.dp), LocalGlass.current),
+              colors = ButtonDefaults.buttonColors(
+                containerColor = glassButtonContainerColor(MaterialTheme.colorScheme.primary),
+                contentColor = glassButtonContentColor(MaterialTheme.colorScheme.onPrimary),
+              ),
+              shape = RoundedCornerShape(16.dp),
+              elevation = ButtonDefaults.buttonElevation(defaultElevation = 2.dp, pressedElevation = 6.dp),
+              border = if (LocalGlass.current) {
+                BorderStroke(1.dp, glassRimColor(isSystemInDarkTheme()))
+              } else {
+                null
+              },
             ) {
-              if (!showDetailPoster) {
-                // Title shown right below the back button instead of the poster
-                Text(
-                  text = currentMovie.title,
-                  style = MaterialTheme.typography.headlineLarge.copy(
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = (-0.5).sp,
-                  ),
-                  color = MaterialTheme.colorScheme.onBackground,
-                  modifier = Modifier.padding(bottom = 12.dp),
-                )
-              }
-
-              // Badges Row
-              Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-              ) {
-                if (!currentMovie.year.isNullOrBlank()) {
-                  Surface(
-                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                    shape = RoundedCornerShape(8.dp),
-                  ) {
-                    Text(
-                      text = currentMovie.year,
-                      style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
-                      color = MaterialTheme.colorScheme.onSurface,
-                      modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                    )
-                  }
-                }
-
-                if (currentMovie.video.durationFormatted.isNotBlank() && currentMovie.video.durationFormatted != "0s") {
-                  Surface(
-                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                    shape = RoundedCornerShape(8.dp),
-                  ) {
-                    Text(
-                      text = currentMovie.video.durationFormatted,
-                      style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
-                      color = MaterialTheme.colorScheme.onSurface,
-                      modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                    )
-                  }
-                }
-
-                currentMovie.video.resolution.takeIf { it != "--" }?.let { resolution ->
-                  val displayRes = resolution.substringBefore("@")
-                  Surface(
-                    color = MaterialTheme.colorScheme.primaryContainer,
-                    shape = RoundedCornerShape(8.dp),
-                  ) {
-                    Text(
-                      text = displayRes,
-                      style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                      color = MaterialTheme.colorScheme.onPrimaryContainer,
-                      modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                    )
-                  }
-                }
-              }
-
-              if (showDetailPoster) {
-                // Title
-                Text(
-                  text = currentMovie.title,
-                  style = MaterialTheme.typography.headlineLarge.copy(
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = (-0.5).sp,
-                  ),
-                  color = MaterialTheme.colorScheme.onBackground,
-                  modifier = Modifier.padding(top = 12.dp),
-                )
-              }
-
-              // Genres Row
-              if (currentMovie.genres.isNotEmpty()) {
-                LazyRow(
-                  horizontalArrangement = Arrangement.spacedBy(8.dp),
-                  modifier = Modifier.padding(top = 8.dp),
-                ) {
-                  items(currentMovie.genres) { genre ->
-                    SuggestionChip(
-                      onClick = {},
-                      label = {
-                        Text(
-                          text = genre,
-                          style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Medium),
-                        )
-                      },
-                      shape = RoundedCornerShape(8.dp),
-                      colors = SuggestionChipDefaults.suggestionChipColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                        labelColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                      ),
-                      border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)),
-                    )
-                  }
-                }
-              }
-
-              // Synopsis / Overview with Expandable Text
-              currentMovie.overview?.takeIf { it.isNotBlank() }?.let { overview ->
-                var isExpanded by remember { mutableStateOf(false) }
-                Column(modifier = Modifier.padding(top = 10.dp)) {
-                  Text(
-                    text = overview,
-                    style = MaterialTheme.typography.bodyMedium.copy(lineHeight = 20.sp),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = if (isExpanded) Int.MAX_VALUE else 3,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.animateContentSize(),
-                  )
-                  if (overview.length > 140) {
-                    Text(
-                      text = if (isExpanded) "Show less" else "Read more",
-                      style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                      color = MaterialTheme.colorScheme.primary,
-                      modifier = Modifier
-                        .clickable { isExpanded = !isExpanded }
-                        .padding(top = 4.dp),
-                    )
-                  }
-                }
-              }
-
-              Spacer(modifier = Modifier.height(20.dp))
-
-              // Big Play Button
-              Button(
-                onClick = { MediaUtils.playFile(currentMovie.video, context, "movie_detail_play") },
-                modifier = Modifier
-                  .fillMaxWidth()
-                  .height(52.dp)
-                  .glassSheen(RoundedCornerShape(16.dp), LocalGlass.current),
-                colors = ButtonDefaults.buttonColors(
-                  containerColor = glassButtonContainerColor(MaterialTheme.colorScheme.primary),
-                  contentColor = glassButtonContentColor(MaterialTheme.colorScheme.onPrimary),
-                ),
-                shape = RoundedCornerShape(16.dp),
-                elevation = ButtonDefaults.buttonElevation(defaultElevation = 2.dp, pressedElevation = 6.dp),
-                border = if (LocalGlass.current) {
-                  BorderStroke(1.dp, glassRimColor(isSystemInDarkTheme()))
-                } else {
-                  null
-                },
-              ) {
-                Icon(Icons.Filled.PlayArrow, contentDescription = null, modifier = Modifier.size(24.dp))
-                Spacer(modifier = Modifier.width(8.dp))
-                Text(
-                  text = "Play Movie",
-                  style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                )
-              }
+              Icon(Icons.Filled.PlayArrow, contentDescription = null, modifier = Modifier.size(24.dp))
+              Spacer(modifier = Modifier.width(8.dp))
+              Text(
+                text = "Play Movie",
+                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+              )
             }
           }
         }
