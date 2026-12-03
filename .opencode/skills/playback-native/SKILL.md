@@ -7,7 +7,7 @@ description: Change mpv/libmpv playback behaviour in mpvium — player options, 
 
 ## There is no C/C++ in this repo
 
-All player native code ships prebuilt in `app/libs/mpv-android-lib-v0.0.3.aar` (`is.xyz.mpv.*`
+All player native code ships prebuilt in `app/libs/mpv-android-lib-v0.0.4-mtk.aar` (`is.xyz.mpv.*`
 — `MPVLib`, `BaseMPVView`, `FastThumbnails`, plus `libmpv.so`, `libplayer.so`, ffmpeg libs and
 `libc++_shared.so` for four ABIs). `AGENTS.md` mentions native C/C++; treat the AAR as opaque
 and do not create `jni/`, `cpp/`, or `jniLibs/` directories.

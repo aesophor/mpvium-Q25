@@ -15,3 +15,4 @@
 ## Fixed
 
 - Episodes whose built-in subtitles are not marked default no longer reopen with subtitles off.
+- H.264 videos with 16 reference frames (such as Mr Robot season 1) no longer freeze on open on MediaTek phones with hardware decoding.
