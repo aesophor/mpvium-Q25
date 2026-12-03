@@ -55,14 +55,12 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.MutableState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
@@ -74,7 +72,6 @@ import app.aryan447.mpvium.R
 import app.aryan447.mpvium.domain.streaming.MovieLibraryClassifier
 import app.aryan447.mpvium.domain.streaming.LibraryIndexRepository
 import app.aryan447.mpvium.domain.streaming.StreamingMetadataRepository
-import app.aryan447.mpvium.repository.intro.IntroSkipRepository
 import app.aryan447.mpvium.domain.streaming.model.LocalMovie
 import app.aryan447.mpvium.preferences.AppearancePreferences
 import app.aryan447.mpvium.preferences.BrowserPreferences
@@ -88,7 +85,6 @@ import app.aryan447.mpvium.presentation.components.pullrefresh.PullRefreshBox
 import app.aryan447.mpvium.ui.browser.LocalNavigationBarHeight
 import app.aryan447.mpvium.ui.browser.components.MediaLayoutToggle
 import app.aryan447.mpvium.ui.browser.states.EmptyState
-import app.aryan447.mpvium.ui.browser.dialogs.DeleteConfirmationDialog
 import app.aryan447.mpvium.ui.preferences.FoldersPreferencesScreen
 import app.aryan447.mpvium.ui.streaming.components.LibraryFilterBar
 import app.aryan447.mpvium.ui.streaming.components.LibraryResultCount
@@ -104,10 +100,8 @@ import app.aryan447.mpvium.ui.utils.LocalDetailPaneBack
 import app.aryan447.mpvium.ui.utils.LocalIsTv
 import app.aryan447.mpvium.utils.media.MediaLibraryEvents
 import app.aryan447.mpvium.utils.media.MediaUtils
-import app.aryan447.mpvium.utils.permission.PermissionUtils
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import org.koin.compose.koinInject
 
@@ -117,12 +111,10 @@ object MoviesGridScreen : Screen {
   @OptIn(ExperimentalMaterial3Api::class)
   @Composable
   override fun Content() {
-    val context = LocalContext.current
     val backstack = LocalBackStack.current
     val streamingPreferences = koinInject<StreamingPreferences>()
     val libraryIndexRepository = koinInject<LibraryIndexRepository>()
     val metadataRepository = koinInject<StreamingMetadataRepository>()
-    val introSkipRepository = koinInject<IntroSkipRepository>()
     val foldersPreferences = koinInject<FoldersPreferences>()
     val browserPreferences = koinInject<BrowserPreferences>()
     val layoutMovies by browserPreferences.layoutMovies.collectAsState()
@@ -147,7 +139,6 @@ object MoviesGridScreen : Screen {
     var isLoading by remember { mutableStateOf(true) }
     var searchQuery by remember { mutableStateOf("") }
     var isSearching by remember { mutableStateOf(false) }
-    var moviePendingDeletion by remember { mutableStateOf<LocalMovie?>(null) }
     var refreshKey by remember { mutableIntStateOf(0) }
     val isRefreshing = remember { mutableStateOf(false) }
     val gridState = rememberLazyGridState()
@@ -182,7 +173,6 @@ object MoviesGridScreen : Screen {
         }
       }
     }
-    val coroutineScope = rememberCoroutineScope()
 
     LaunchedEffect(refreshKey) {
       withContext(Dispatchers.IO) {
@@ -384,7 +374,6 @@ object MoviesGridScreen : Screen {
               libraryFiltered = libraryFiltered,
               onManageLibrarySources = { backstack.add(FoldersPreferencesScreen) },
               onMovieClick = { selectedMovieId = it.video.id },
-              onMovieLongClick = { moviePendingDeletion = it },
             )
           }
           VerticalDivider(modifier = Modifier.fillMaxHeight())
@@ -426,29 +415,8 @@ object MoviesGridScreen : Screen {
           libraryFiltered = libraryFiltered,
           onManageLibrarySources = { backstack.add(FoldersPreferencesScreen) },
           onMovieClick = { backstack.add(MovieDetailScreen(it.video.id, it.title)) },
-          onMovieLongClick = { moviePendingDeletion = it },
         )
       }
-    }
-
-    moviePendingDeletion?.let { movie ->
-      DeleteConfirmationDialog(
-        isOpen = true,
-        onDismiss = { moviePendingDeletion = null },
-        onConfirm = {
-          coroutineScope.launch {
-            PermissionUtils.StorageOps.deleteVideos(context, listOf(movie.video))
-            // Movie file is gone: drop its cached TMDB entry immediately.
-            runCatching { metadataRepository.clearMovieMetadata(movie.title) }
-            // Movie file is gone: drop its cached intro/recap windows too.
-            runCatching { introSkipRepository.evictAll(listOf(movie.video.displayName, movie.title)) }
-            movieList = movieList.filterNot { it.video.id == movie.video.id }
-          }
-        },
-        itemType = "movie",
-        itemCount = 1,
-        itemNames = listOf(movie.title),
-      )
     }
   }
 }
@@ -479,7 +447,6 @@ private fun MoviesGridContent(
   libraryFiltered: Boolean,
   onManageLibrarySources: () -> Unit,
   onMovieClick: (LocalMovie) -> Unit,
-  onMovieLongClick: (LocalMovie) -> Unit,
 ) {
   if (isLoading) {
     Box(
@@ -580,7 +547,6 @@ private fun MoviesGridContent(
             MoviePosterCard(
               movie = movie,
               onClick = { onMovieClick(movie) },
-              onLongClick = { onMovieLongClick(movie) },
               cardWidth = 180.dp,
               showRating = showPosterRatings,
             )
@@ -625,7 +591,6 @@ private fun MoviesGridContent(
             MovieListRow(
               movie = movie,
               onClick = { onMovieClick(movie) },
-              onLongClick = { onMovieLongClick(movie) },
               showRating = showPosterRatings,
             )
           }

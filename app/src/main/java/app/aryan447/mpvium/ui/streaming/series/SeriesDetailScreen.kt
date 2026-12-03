@@ -748,7 +748,6 @@ data class SeriesDetailScreen(
               EpisodeItemCard(
                 episode = episode,
                 onClick = { MediaUtils.playFile(episode.video, context, "series_episode_click") },
-                onDelete = { pendingDeletion = episode.displayTitle to listOf(episode.video) },
                 onLongClick = { markAsEpisode = episode },
                 showRating = showPosterRatings,
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
@@ -1290,7 +1289,6 @@ fun EpisodeGridCard(
 fun EpisodeItemCard(
   episode: LocalEpisode,
   onClick: () -> Unit,
-  onDelete: () -> Unit,
   modifier: Modifier = Modifier,
   onLongClick: (() -> Unit)? = null,
   showRating: Boolean = false,
@@ -1376,14 +1374,6 @@ fun EpisodeItemCard(
             overflow = TextOverflow.Ellipsis,
           )
         }
-      }
-
-      IconButton(onClick = onDelete) {
-        Icon(
-          Icons.Filled.Delete,
-          contentDescription = "Delete episode",
-          tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
-        )
       }
     }
   }
