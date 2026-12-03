@@ -386,7 +386,9 @@
   <string name="pref_custom_buttons_validation_error">Title and tap command are required</string>
   <string name="pref_preferred_languages">Preferred languages</string>
   <string name="pref_subtitles_fonts_dir">Fonts directory</string>
-  <string name="pref_subtitles_autoload_title">Automatically load subtitles</string>
+  <string name="pref_subtitles_embedded_title">Auto load embedded subtitles</string>
+  <string name="pref_subtitles_embedded_summary">Start with the video\'s built-in subtitles when it has them. Matching subtitle files are still listed.</string>
+  <string name="pref_subtitles_autoload_title">Auto load external subtitles</string>
   <string name="pref_subtitles_autoload_summary">Automatically load external subtitles with the same name.</string>
   <string name="pref_subtitles_save_location">Subtitle Save Location</string>
   <string name="pref_subtitles_search_online">Online Subtitle Search…</string>

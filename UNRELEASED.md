@@ -9,6 +9,8 @@
 - Episode rows on series pages no longer show a delete button.
 - Long-pressing a movie in the Movies tab no longer asks to delete it.
 - Library tab cards are evenly spaced and fill the screen without being cut off.
+- New Settings → Subtitles → Auto load embedded subtitles (on by default): videos with built-in subtitles start with them; matching subtitle files still load but are not selected.
+- Automatically load subtitles is renamed Auto load external subtitles.
 
 ## Fixed
 

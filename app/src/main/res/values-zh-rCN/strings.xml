@@ -386,7 +386,9 @@
   <string name="pref_custom_buttons_validation_error">标题和点按命令为必填项</string>
   <string name="pref_preferred_languages">首选语言</string>
   <string name="pref_subtitles_fonts_dir">字体目录</string>
-  <string name="pref_subtitles_autoload_title">自动加载字幕</string>
+  <string name="pref_subtitles_embedded_title">自动加载内嵌字幕</string>
+  <string name="pref_subtitles_embedded_summary">视频有内嵌字幕时优先使用。同名的外挂字幕仍会列出。</string>
+  <string name="pref_subtitles_autoload_title">自动加载外挂字幕</string>
   <string name="pref_subtitles_autoload_summary">自动加载同名的外挂字幕。</string>
   <string name="pref_subtitles_save_location">字幕保存位置</string>
   <string name="pref_subtitles_search_online">在线搜索字幕…</string>

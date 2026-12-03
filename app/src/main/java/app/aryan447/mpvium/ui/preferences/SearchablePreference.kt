@@ -641,6 +641,14 @@ object SearchablePreferences {
                 screen = SubtitlesPreferencesScreen,
             ))
             add(SearchablePreference(
+                key = "subtitles.embedded",
+                titleRes = R.string.pref_subtitles_embedded_title,
+                summaryRes = R.string.pref_subtitles_embedded_summary,
+                keywords = listOf("embedded", "built-in", "internal", "subtitles", "prefer", "load"),
+                category = "Subtitles",
+                screen = SubtitlesPreferencesScreen,
+            ))
+            add(SearchablePreference(
                 key = "subtitles.autoload",
                 titleRes = R.string.pref_subtitles_autoload_title,
                 summaryRes = R.string.pref_subtitles_autoload_summary,

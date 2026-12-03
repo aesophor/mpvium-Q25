@@ -36,6 +36,7 @@ import androidx.compose.material.icons.outlined.Fullscreen
 import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material.icons.outlined.Layers
 import androidx.compose.material.icons.outlined.Save
+import androidx.compose.material.icons.outlined.Subtitles
 import androidx.compose.material.icons.outlined.TextFields
 import androidx.compose.material.icons.outlined.Translate
 import androidx.compose.material.icons.outlined.VpnKey
@@ -178,6 +179,7 @@ object SubtitlesPreferencesScreen : Screen {
             "subtitles.general" to 1,
             "subtitles.preferred_languages" to 1,
             "subtitles.explain_translation_lang" to 1,
+            "subtitles.embedded" to 1,
             "subtitles.autoload" to 1,
             "subtitles.scope" to 1,
             "subtitles.override_ass" to 1,
@@ -270,6 +272,28 @@ object SubtitlesPreferencesScreen : Screen {
                 },
                 icon = {
                   PreferenceRowIcon(icon = Icons.Outlined.Language)
+                },
+              )
+
+              PreferenceDivider()
+
+              val preferEmbedded by preferences.preferEmbeddedSubtitles.collectAsState()
+              HapticSwitchPreference(
+                modifier = Modifier.settingsHighlightTarget(
+                  state = highlightState,
+                  key = "subtitles.embedded",
+                ),
+                value = preferEmbedded,
+                onValueChange = { preferences.preferEmbeddedSubtitles.set(it) },
+                title = { Text(stringResource(R.string.pref_subtitles_embedded_title)) },
+                summary = {
+                  Text(
+                    stringResource(R.string.pref_subtitles_embedded_summary),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                  )
+                },
+                icon = {
+                  PreferenceRowIcon(icon = Icons.Outlined.Subtitles)
                 },
               )
 

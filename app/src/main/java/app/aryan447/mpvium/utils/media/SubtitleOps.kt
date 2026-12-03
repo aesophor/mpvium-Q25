@@ -1,6 +1,7 @@
 package app.aryan447.mpvium.utils.media
 
 import android.util.Log
+import app.aryan447.mpvium.preferences.SubtitlesPreferences
 import app.aryan447.mpvium.repository.NetworkRepository
 import app.aryan447.mpvium.ui.browser.networkstreaming.proxy.NetworkStreamingProxy
 import `is`.xyz.mpv.MPVLib
@@ -18,6 +19,7 @@ import java.util.Locale
 object SubtitleOps : KoinComponent {
   private const val TAG = "SubtitleOps"
   private val networkRepository: NetworkRepository by inject()
+  private val subtitlesPreferences: SubtitlesPreferences by inject()
 
   private fun shouldSkipNetworkSubtitleAutoload(videoFilePath: String, videoFileName: String): Boolean {
     val p = videoFilePath.lowercase(Locale.getDefault())
@@ -32,6 +34,26 @@ object SubtitleOps : KoinComponent {
 
     return looksLikePlaylist || genericName
   }
+
+  /**
+   * True when "Auto load embedded subtitles" is on and the loaded file carries
+   * a usable subtitle track of its own (not forced-only). Matching subtitle
+   * files are then added without being selected, so the embedded track keeps
+   * priority.
+   */
+  private fun hasEmbeddedSubtitles(): Boolean {
+    if (!subtitlesPreferences.preferEmbeddedSubtitles.get()) return false
+    val count = MPVLib.getPropertyInt("track-list/count") ?: return false
+    return (0 until count).any { i ->
+      MPVLib.getPropertyString("track-list/$i/type") == "sub" &&
+        MPVLib.getPropertyBoolean("track-list/$i/external") != true &&
+        MPVLib.getPropertyBoolean("track-list/$i/forced") != true
+    }
+  }
+
+  /** mpv `sub-add` flag for the autoloaded subtitle at [index]. */
+  private fun autoloadFlag(index: Int, preferEmbedded: Boolean): String =
+    if (index == 0 && !preferEmbedded) "select" else "auto"
 
   suspend fun autoloadSubtitles(
     videoFilePath: String,
@@ -129,6 +151,7 @@ object SubtitleOps : KoinComponent {
       val proxy = NetworkStreamingProxy.getInstance()
 
       // Keep mpv calls off the main thread for network-backed subtitle sources to avoid ANRs.
+      val preferEmbedded = hasEmbeddedSubtitles()
       subtitles.forEachIndexed { index, subtitle ->
         try {
           // Extract just the filename without path for display
@@ -158,8 +181,8 @@ object SubtitleOps : KoinComponent {
           // Get current subtitle track count before adding
           val trackCountBefore = MPVLib.getPropertyInt("track-list/count") ?: 0
 
-          // Use "select" for the first subtitle, "auto" for others
-          val flag = if (index == 0) "select" else "auto"
+          // Select the first subtitle unless the file has embedded ones
+          val flag = autoloadFlag(index, preferEmbedded)
           MPVLib.command("sub-add", proxyUrl, flag)
 
           // Set the title for the newly added subtitle track
@@ -196,11 +219,12 @@ object SubtitleOps : KoinComponent {
       } ?: emptyList()
 
     if (subtitles.isNotEmpty()) {
+      val preferEmbedded = hasEmbeddedSubtitles()
       withContext(Dispatchers.Main) {
         subtitles.forEachIndexed { index, subtitle ->
           // MPV command format: sub-add <url> [<flags> [<title>]]
-          // Use "select" for the first autoloaded subtitle so it is enabled by default
-          val flag = if (index == 0) "select" else "auto"
+          // Select the first autoloaded subtitle unless the file has embedded ones
+          val flag = autoloadFlag(index, preferEmbedded)
           MPVLib.command("sub-add", subtitle.absolutePath, flag, subtitle.name)
           Log.d(TAG, "Loaded local subtitle: ${subtitle.name} (flag=$flag)")
         }
@@ -226,13 +250,15 @@ object SubtitleOps : KoinComponent {
 
     // Keep mpv calls off the main thread for network URLs to avoid ANRs.
     // Try each subtitle extension
+    val preferEmbedded = hasEmbeddedSubtitles()
     subtitleExtensions.forEachIndexed { index, ext ->
       val subtitleUrl = "$baseUrl$baseName.$ext"
       try {
         // Try to add the subtitle - MPV will handle if it doesn't exist
         // Use "auto" flag so MPV doesn't select it if it's not found
-        // Only use "select" for the first one (.srt)
-        val flag = if (index == 0) "select" else "auto"
+        // Only use "select" for the first one (.srt), and only when the
+        // stream has no embedded subtitles
+        val flag = autoloadFlag(index, preferEmbedded)
         MPVLib.command("sub-add", subtitleUrl, flag, "$baseName.$ext")
         Log.d(TAG, "Attempting to load network subtitle: $subtitleUrl (flag=$flag)")
       } catch (e: Exception) {
