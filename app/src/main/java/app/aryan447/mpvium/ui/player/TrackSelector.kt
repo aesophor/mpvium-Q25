@@ -60,7 +60,11 @@ class TrackSelector(
     val image: Boolean
   )
 
-  suspend fun onFileLoaded(hasState: Boolean = false) {
+  suspend fun onFileLoaded(
+    hasState: Boolean = false,
+    subtitleHasState: Boolean = hasState,
+    subtitlesTurnedOff: Boolean = false,
+  ) {
     var attempts = 0
     val maxAttempts = 20
 
@@ -83,7 +87,7 @@ class TrackSelector(
     }
 
     ensureAudioTrackSelected(tracks, hasState)
-    ensureSubtitleTrackSelected(tracks, hasState)
+    ensureSubtitleTrackSelected(tracks, subtitleHasState, subtitlesTurnedOff)
   }
 
   private fun readTracks(count: Int): List<Track> {
@@ -215,12 +219,18 @@ class TrackSelector(
   // 2. SUBTITLE SELECTION LOGIC (Multi-Pass Preserved)
   // ==================================================
 
-  private suspend fun ensureSubtitleTrackSelected(tracks: List<Track>, hasState: Boolean) {
+  private suspend fun ensureSubtitleTrackSelected(
+    tracks: List<Track>,
+    hasState: Boolean,
+    subtitlesTurnedOff: Boolean,
+  ) {
     try {
       val currentSid = MPVLib.getPropertyInt("sid") ?: 0
 
-      // Respect manual "Subtitles Off" state
-      if (hasState && currentSid == 0) {
+      // Respect manual "Subtitles Off" state. Only an explicit "off" saved from
+      // the subtitle menu counts; a file that simply had nothing selected yet
+      // still gets the normal selection below.
+      if (subtitlesTurnedOff) {
         Log.d(TAG, "Smart Sub: User disabled subtitles manually. Respecting choice.")
         return
       }

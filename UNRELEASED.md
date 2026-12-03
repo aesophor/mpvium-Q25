@@ -14,3 +14,4 @@
 
 ## Fixed
 
+- Episodes whose built-in subtitles are not marked default no longer reopen with subtitles off.

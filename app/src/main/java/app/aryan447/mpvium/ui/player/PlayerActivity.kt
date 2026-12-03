@@ -284,6 +284,9 @@ class PlayerActivity :
   private var mpvInitialized = false // Track MPV initialization state
   private var savePlaybackStateJob: Job? = null // Track ongoing save job
   private var lastSavedCheckpointPosition: Int? = null
+
+  // Set when the saved subtitle track could not be restored at file load.
+  @Volatile private var savedSidUnavailable = false
   private var periodicCheckpointJob: Job? = null
   private var trackObserverJob: Job? = null
   private var wasPlayingBeforePause = false // Track if video was playing before pause
@@ -1998,7 +2001,11 @@ class PlayerActivity :
       val hasState = loadVideoPlaybackState(fileName)
 
       // Apply track selection logic (defaults only apply when no saved state)
-      trackSelector.onFileLoaded(hasState)
+      trackSelector.onFileLoaded(
+        hasState,
+        subtitleHasState = hasState && !savedSidUnavailable,
+        subtitlesTurnedOff = viewModel.subtitlesTurnedOff,
+      )
 
       // Apply default zoom only if there's no saved state
       if (!hasState) {
@@ -2321,7 +2328,11 @@ class PlayerActivity :
     // Snapshot mutable playback values on the main thread before launching IO work
     val snapshotPos = viewModel.pos ?: runCatching { MPVLib.getPropertyInt("time-pos") }.getOrNull() ?: 0
     val snapshotDuration = viewModel.duration ?: runCatching { MPVLib.getPropertyInt("duration") }.getOrNull() ?: 0
-    val snapshotSid = player.sid
+    // Save an explicit "off" only when the user turned subtitles off, so a file
+    // that simply had nothing selected yet is not remembered as "off".
+    val snapshotSid = player.sid.let { sid ->
+      if (sid <= 0 && viewModel.subtitlesTurnedOff) SID_TURNED_OFF else sid
+    }
     val snapshotSecondarySid = player.secondarySid
     val snapshotAid = player.aid
     val snapshotExternalSubs = viewModel.externalSubtitles.joinToString("|")
@@ -2537,7 +2548,18 @@ class PlayerActivity :
    *
    * @param state The saved playback state entity
    */
+  /** True when mpv currently has a subtitle track with the given [id]. */
+  private fun hasSubtitleTrack(id: Int): Boolean {
+    val count = MPVLib.getPropertyInt("track-list/count") ?: return false
+    return (0 until count).any { i ->
+      MPVLib.getPropertyString("track-list/$i/type") == "sub" &&
+        MPVLib.getPropertyInt("track-list/$i/id") == id
+    }
+  }
+
   private fun applyPlaybackState(state: PlaybackStateEntity?) {
+    savedSidUnavailable = false
+    viewModel.subtitlesTurnedOff = false
     if (state == null) return
 
     val subDelay = state.subDelay / DELAY_DIVISOR
@@ -2555,9 +2577,20 @@ class PlayerActivity :
 
     // Always restore subtitle and audio tracks from saved state
     // User's manual selection has highest priority
-    if (state.sid > 0) {
-      player.sid = state.sid
-      Log.d(TAG, "Restored primary subtitle track: ${state.sid} (user selection)")
+    if (state.sid == SID_TURNED_OFF) {
+      player.sid = -1
+      viewModel.subtitlesTurnedOff = true
+      Log.d(TAG, "Restored subtitles off (user selection)")
+    } else if (state.sid > 0) {
+      if (hasSubtitleTrack(state.sid)) {
+        player.sid = state.sid
+        Log.d(TAG, "Restored primary subtitle track: ${state.sid} (user selection)")
+      } else {
+        // The saved track (e.g. an autoloaded subtitle file) is not loaded yet.
+        // Fall back to normal selection instead of treating it as "off".
+        savedSidUnavailable = true
+        Log.d(TAG, "Saved subtitle track ${state.sid} not available; using default selection")
+      }
     }
 
     if (state.secondarySid > 0) {
@@ -4192,6 +4225,9 @@ class PlayerActivity :
 
 
   companion object {
+    /** Saved `sid` meaning the user explicitly turned subtitles off. */
+    private const val SID_TURNED_OFF = -2
+
     private val applicationScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val lastSavedPositions = ConcurrentHashMap<String, Int>()
 
