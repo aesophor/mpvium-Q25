@@ -4,6 +4,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -15,6 +16,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForwardIos
@@ -90,87 +92,112 @@ object MoreLibraryScreen : Screen {
         )
       },
     ) { innerPadding ->
-      LazyColumn(
+      val entries = listOf(
+        LibraryEntry(
+          title = stringResource(R.string.library_insights_title),
+          subtitle = stringResource(R.string.library_insights_summary),
+          icon = Icons.Filled.Insights,
+          onClick = { backstack.add(InsightsScreen) },
+        ),
+        LibraryEntry(
+          title = stringResource(R.string.library_history_title),
+          subtitle = stringResource(R.string.library_history_summary),
+          icon = Icons.Filled.History,
+          onClick = { backstack.add(RecentlyPlayedScreen) },
+        ),
+        LibraryEntry(
+          title = stringResource(R.string.nav_playlists),
+          subtitle = stringResource(R.string.library_playlists_summary),
+          icon = Icons.AutoMirrored.Filled.PlaylistPlay,
+          onClick = { backstack.add(PlaylistScreen) },
+        ),
+        LibraryEntry(
+          title = stringResource(R.string.library_network_title),
+          subtitle = stringResource(R.string.library_network_summary),
+          icon = Icons.Filled.Language,
+          onClick = { backstack.add(NetworkStreamingScreen) },
+        ),
+        LibraryEntry(
+          title = stringResource(R.string.library_settings_title),
+          subtitle = stringResource(R.string.library_settings_summary),
+          icon = Icons.Filled.Settings,
+          onClick = { backstack.add(PreferencesScreen) },
+        ),
+      )
+      val gap = 12.dp
+      val bottomInset = navigationBarHeight + gap
+
+      BoxWithConstraints(
         modifier = Modifier
           .fillMaxSize()
           .padding(innerPadding),
-        contentPadding = PaddingValues(
-          start = 16.dp,
-          end = 16.dp,
-          top = 12.dp,
-          bottom = navigationBarHeight + 24.dp,
-        ),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
       ) {
-        item {
-          LibraryItemCard(
-            title = stringResource(R.string.library_insights_title),
-            subtitle = stringResource(R.string.library_insights_summary),
-            icon = Icons.Filled.Insights,
-            onClick = { backstack.add(InsightsScreen) },
-          )
-        }
-
-        item {
-          LibraryItemCard(
-            title = stringResource(R.string.library_history_title),
-            subtitle = stringResource(R.string.library_history_summary),
-            icon = Icons.Filled.History,
-            onClick = { backstack.add(RecentlyPlayedScreen) },
-          )
-        }
-
-        item {
-          LibraryItemCard(
-            title = stringResource(R.string.nav_playlists),
-            subtitle = stringResource(R.string.library_playlists_summary),
-            icon = Icons.AutoMirrored.Filled.PlaylistPlay,
-            onClick = { backstack.add(PlaylistScreen) },
-          )
-        }
-
-        item {
-          LibraryItemCard(
-            title = stringResource(R.string.library_network_title),
-            subtitle = stringResource(R.string.library_network_summary),
-            icon = Icons.Filled.Language,
-            onClick = { backstack.add(NetworkStreamingScreen) },
-          )
-        }
-
-        item {
-          Spacer(modifier = Modifier.height(8.dp))
-          LibraryItemCard(
-            title = stringResource(R.string.library_settings_title),
-            subtitle = stringResource(R.string.library_settings_summary),
-            icon = Icons.Filled.Settings,
-            onClick = { backstack.add(PreferencesScreen) },
-          )
+        // Split the visible height evenly so the cards fill the screen with
+        // identical gaps; cap the height on tall screens and fall back to a
+        // scrolling list when the screen is too short to fit them all.
+        val cardHeight = (maxHeight - gap - bottomInset - gap * (entries.size - 1)) / entries.size
+        if (cardHeight >= LibraryCardMinHeight) {
+          Column(
+            modifier = Modifier
+              .fillMaxSize()
+              .padding(start = 16.dp, end = 16.dp, top = gap, bottom = bottomInset),
+            verticalArrangement = Arrangement.spacedBy(gap),
+          ) {
+            entries.forEach { entry ->
+              LibraryItemCard(
+                entry = entry,
+                modifier = Modifier.height(cardHeight.coerceAtMost(LibraryCardMaxHeight)),
+              )
+            }
+          }
+        } else {
+          LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(
+              start = 16.dp,
+              end = 16.dp,
+              top = gap,
+              bottom = bottomInset,
+            ),
+            verticalArrangement = Arrangement.spacedBy(gap),
+          ) {
+            items(entries) { entry ->
+              LibraryItemCard(entry = entry, modifier = Modifier.height(LibraryCardMinHeight))
+            }
+          }
         }
       }
     }
   }
 }
 
+private val LibraryCardMinHeight = 64.dp
+private val LibraryCardMaxHeight = 96.dp
+
+private class LibraryEntry(
+  val title: String,
+  val subtitle: String,
+  val icon: ImageVector,
+  val onClick: () -> Unit,
+)
+
 @Composable
 private fun LibraryItemCard(
-  title: String,
-  subtitle: String,
-  icon: ImageVector,
-  onClick: () -> Unit,
+  entry: LibraryEntry,
+  modifier: Modifier = Modifier,
 ) {
   Surface(
-    modifier = Modifier
+    modifier = modifier
       .fillMaxWidth()
       .clip(RoundedCornerShape(16.dp))
-      .clickable(onClick = onClick),
+      .clickable(onClick = entry.onClick),
     color = glassSheetContainerColor(MaterialTheme.colorScheme.surfaceContainer),
     shape = RoundedCornerShape(16.dp),
   ) {
     Row(
       modifier = Modifier
-        .fillMaxWidth()
-        .padding(16.dp),
+        .fillMaxSize()
+        .padding(horizontal = 16.dp),
       verticalAlignment = Alignment.CenterVertically,
     ) {
       Surface(
@@ -180,7 +207,7 @@ private fun LibraryItemCard(
       ) {
         Box(contentAlignment = Alignment.Center) {
           Icon(
-            imageVector = icon,
+            imageVector = entry.icon,
             contentDescription = null,
             tint = MaterialTheme.colorScheme.onPrimaryContainer,
             modifier = Modifier.size(24.dp),
@@ -192,12 +219,12 @@ private fun LibraryItemCard(
 
       Column(modifier = Modifier.weight(1f)) {
         Text(
-          text = title,
+          text = entry.title,
           style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold),
           color = MaterialTheme.colorScheme.onSurface,
         )
         Text(
-          text = subtitle,
+          text = entry.subtitle,
           style = MaterialTheme.typography.bodySmall,
           color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
