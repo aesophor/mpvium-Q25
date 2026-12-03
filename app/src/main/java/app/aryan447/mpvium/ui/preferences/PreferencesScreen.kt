@@ -26,13 +26,13 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -282,7 +282,6 @@ object PreferencesScreen : Screen {
                   item {
                     PreferenceSectionHeader(
                       title = stringResource(section.titleRes),
-                      count = section.entries.size,
                     )
                   }
                   item {
@@ -548,12 +547,18 @@ private fun DashboardGrid(
     val columns = if (maxWidth > 600.dp) 3 else 2
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
       entries.chunked(columns).forEach { row ->
-        Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+        // Tiles in a row share the height of the tallest one.
+        Row(
+          modifier = Modifier.height(IntrinsicSize.Min),
+          horizontalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
           row.forEach { entry ->
             DashboardTile(
               entry = entry,
               onClick = { onOpen(entry) },
-              modifier = Modifier.weight(1f),
+              modifier = Modifier
+                .weight(1f)
+                .fillMaxHeight(),
             )
           }
           // Balance an incomplete last row so tiles keep equal width.
@@ -607,7 +612,6 @@ private fun DashboardTile(
   val tileShape = RoundedCornerShape(tileCorner)
   Card(
     modifier = modifier
-      .heightIn(min = 168.dp)
       .graphicsLayer(scaleX = scale, scaleY = scale)
       .glassSheen(tileShape, isGlass)
       .clip(tileShape)
@@ -679,7 +683,6 @@ private fun DashboardTile(
         style = MaterialTheme.typography.bodySmall,
         color = scheme.onSurfaceVariant,
         maxLines = 2,
-        minLines = 2,
         overflow = TextOverflow.Ellipsis,
       )
     }
