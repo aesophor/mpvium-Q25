@@ -2,7 +2,6 @@ package app.aryan447.mpvium.ui.streaming.movies
 
 import android.content.res.Configuration
 
-import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -29,6 +28,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
@@ -422,9 +423,9 @@ data class MovieDetailScreen(
                   isTablet && isLandscape -> 240.dp
                   isTablet -> 280.dp
                   // Phones: grow or shrink the backdrop so the info section ends
-                  // 24dp above the pinned Play button, within sensible bounds.
-                  infoHeight > 0.dp -> (viewportHeight - infoHeight - playBarHeight - 24.dp)
-                    .coerceIn(minOf(viewportHeight * 0.4f, 320.dp), 320.dp)
+                  // 8dp above the pinned Play button, within sensible bounds.
+                  infoHeight > 0.dp -> (viewportHeight - infoHeight - playBarHeight - 8.dp)
+                    .coerceIn(minOf(viewportHeight * 0.4f, 320.dp), viewportHeight * 0.6f)
                   else -> minOf(320.dp, viewportHeight * 0.6f)
                 }
 
@@ -585,29 +586,19 @@ data class MovieDetailScreen(
                   }
                 }
 
-                // Synopsis / Overview with Expandable Text
+                // Synopsis / Overview: three lines tall, scrolls inside that box.
                 currentMovie.overview?.takeIf { it.isNotBlank() }?.let { overview ->
-                  var isExpanded by remember { mutableStateOf(false) }
-                  Column(modifier = Modifier.padding(top = 10.dp)) {
-                    Text(
-                      text = overview,
-                      style = MaterialTheme.typography.bodyMedium.copy(lineHeight = 20.sp),
-                      color = MaterialTheme.colorScheme.onSurfaceVariant,
-                      maxLines = if (isExpanded) Int.MAX_VALUE else 3,
-                      overflow = TextOverflow.Ellipsis,
-                      modifier = Modifier.animateContentSize(),
-                    )
-                    if (overview.length > 140) {
-                      Text(
-                        text = if (isExpanded) "Show less" else "Read more",
-                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                        color = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier
-                          .clickable { isExpanded = !isExpanded }
-                          .padding(top = 4.dp),
-                      )
-                    }
-                  }
+                  val overviewLineHeight = 20.sp
+                  val overviewMaxHeight = with(density) { (overviewLineHeight * 3).toDp() }
+                  Text(
+                    text = overview,
+                    style = MaterialTheme.typography.bodyMedium.copy(lineHeight = overviewLineHeight),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier
+                      .padding(top = 10.dp)
+                      .heightIn(max = overviewMaxHeight)
+                      .verticalScroll(rememberScrollState()),
+                  )
                 }
               }
             }
