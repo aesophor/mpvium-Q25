@@ -32,7 +32,7 @@ val domainModule = module {
     single { IntroSkipRepository(androidContext(), get(), get(), get(), get()) }
     single { ExplainRepository(get(), get()) }
     single { SeriesDetector(androidContext(), get()) }
-    single { LibraryIndexRepository(androidContext(), get(), get(), get()) }
+    single { LibraryIndexRepository(androidContext(), get(), get(), get(), get()) }
     single { StreamingArtworkStore(androidContext(), get()) }
     single { StreamingMetadataRepository(androidContext(), get(), get(), get(), get()) }
     single { SubtitleProfileRepository(androidContext(), get(), get()) }

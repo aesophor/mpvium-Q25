@@ -17,3 +17,4 @@
 
 - Episodes whose built-in subtitles are not marked default no longer reopen with subtitles off.
 - H.264 videos with 16 reference frames (such as Mr Robot season 1) no longer freeze on open on MediaTek phones with hardware decoding.
+- Movies saved as fragmented MP4 (such as The Captain) now show their length instead of none.

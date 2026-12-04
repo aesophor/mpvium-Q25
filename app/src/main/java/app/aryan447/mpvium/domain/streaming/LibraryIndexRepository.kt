@@ -10,6 +10,7 @@ import android.provider.MediaStore
 import android.util.Log
 import app.aryan447.mpvium.database.dao.LibraryIndexDao
 import app.aryan447.mpvium.database.entities.LibraryIndexEntity
+import app.aryan447.mpvium.database.repository.VideoMetadataCacheRepository
 import app.aryan447.mpvium.domain.media.model.Video
 import app.aryan447.mpvium.domain.media.model.VideoFolder
 import app.aryan447.mpvium.preferences.FolderVisibility
@@ -43,6 +44,7 @@ class LibraryIndexRepository(
   private val dao: LibraryIndexDao,
   private val foldersPreferences: FoldersPreferences,
   private val seriesDetector: SeriesDetector,
+  private val metadataCache: VideoMetadataCacheRepository,
 ) {
   companion object {
     private const val TAG = "LibraryIndexRepository"
@@ -241,6 +243,7 @@ class LibraryIndexRepository(
         throw e
       }
     }
+    fillMissingDurations(allVideos)
     val foldersMs = System.currentTimeMillis() - foldersStartTime
 
     // Phase 2: Parse (incremental)
@@ -255,7 +258,12 @@ class LibraryIndexRepository(
       for (video in allVideos) {
         currentPaths.add(video.path)
         val cached = cachedMap[video.path]
-        if (cached != null && cached.size == video.size && cached.mtimeMs == video.dateModified) {
+        if (
+          cached != null &&
+          cached.size == video.size &&
+          cached.mtimeMs == video.dateModified &&
+          cached.durationMs == video.duration
+        ) {
           // Cache hit: re-use parsed info, no file/string re-parse needed
           items.add(video to cached.toParsedMediaInfo())
         } else {
@@ -301,6 +309,32 @@ class LibraryIndexRepository(
     _library.value = detected
     isDirty = false
     detected
+  }
+
+  /**
+   * MediaStore reports 0 for files whose header carries no duration, such as
+   * fragmented MP4. Read those with MediaInfo instead; results are cached.
+   */
+  private suspend fun fillMissingDurations(videos: MutableList<Video>) {
+    val missing = videos.withIndex().filter { it.value.duration <= 0 }
+    if (missing.isEmpty()) return
+    val metadata = try {
+      metadataCache.getOrExtractMetadataBatch(
+        missing.map { (_, video) -> Triple(File(video.path), Uri.fromFile(File(video.path)), video.displayName) },
+      )
+    } catch (e: Exception) {
+      Log.w(TAG, "Duration fallback failed", e)
+      return
+    }
+    for ((index, video) in missing) {
+      val durationMs = metadata[File(video.path).absolutePath]?.durationMs ?: continue
+      if (durationMs > 0) {
+        videos[index] = video.copy(
+          duration = durationMs,
+          durationFormatted = formatDuration(durationMs),
+        )
+      }
+    }
   }
 
   private suspend fun loadFromSnapshotIfAvailable() {
